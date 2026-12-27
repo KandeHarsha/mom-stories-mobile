@@ -92,7 +92,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "expo-build-properties",
       {
         "ios": {
-          "deploymentTarget": "15.1"
+          "deploymentTarget": "16.4"
         },
         "android": {
           "minSdkVersion": 26
@@ -130,6 +130,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         "url": "https://sentry.io/",
         "project": "react-native",
         "organization": "mom-stories"
+      }
+    ],
+    [
+      "expo-audio",
+      {
+        "microphonePermission": "Allow $(PRODUCT_NAME) to use your microphone to record voice notes."
       }
     ],
     [

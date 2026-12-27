@@ -1,13 +1,15 @@
 import themes from '@/constants/colors'
 import { DEFAULT_CATEGORY, JOURNAL_CATEGORIES, JournalCategory, PREDEFINED_TAGS } from '@/constants/journalCategories'
 import { useAuth } from '@/context/AuthContext'
-import { Audio } from 'expo-av'
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio'
 import * as ImagePicker from 'expo-image-picker'
-import { router } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
+import { isJournalEntryDeleted, onJournalEntryDeleted } from '@/utils/journalEvents'
+import { uploadFormData } from '@/utils/uploadFormData'
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
 import { BookOpen, Check, ChevronDown, ChevronRight, ImageIcon, Mic, MicOff, Plus, RefreshCw, StopCircle, X } from 'lucide-react-native'
 import { useColorScheme } from 'nativewind'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Animated,
@@ -107,7 +109,7 @@ const createJournalEntry = async (entry: Omit<JournalEntry, 'id' | 'createdAt'>,
       } as any)
     }
 
-    // Handle audio upload — expo-av's HIGH_QUALITY preset always outputs .m4a
+    // Handle audio upload — expo-audio's HIGH_QUALITY preset always outputs .m4a
     // on both iOS and Android.
     if (entry.audioUri) {
       formData.append('voiceNote', {
@@ -117,17 +119,20 @@ const createJournalEntry = async (entry: Omit<JournalEntry, 'id' | 'createdAt'>,
       } as any)
     }
 
-    const response = await fetch(`${API_BASE_URL}/journal`, {
+    const response = await uploadFormData(`${API_BASE_URL}/journal`, formData, {
       method: 'POST',
-      body: formData,
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        // Note: Don't set Content-Type for FormData, let the browser set it with boundary
-      },
+      headers: { 'Authorization': `Bearer ${token}` },
     })
 
     if (!response.ok) {
-      throw new Error('Failed to create entry')
+      // Keep the status and server message so the alert can say what went wrong.
+      const body = await response.text().catch(() => '')
+      let details = body
+      try {
+        const parsed = JSON.parse(body)
+        details = parsed.details || parsed.error || body
+      } catch {}
+      throw new Error(`Server returned ${response.status}${details ? `: ${String(details).slice(0, 200)}` : ''}`)
     }
 
     const data = await response.json()
@@ -164,7 +169,7 @@ const PrivateJournalScreen = () => {
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false)
   const [entries, setEntries] = useState<JournalEntry[]>([])
 
-  const recordingRef = useRef<Audio.Recording | null>(null)
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY)
   const hasLoadedRef = useRef(false)
   const lastRefreshRef = useRef<number>(0)
   const [isListeningContent, setIsListeningContent] = useState(false)
@@ -307,28 +312,43 @@ const PrivateJournalScreen = () => {
     ExpoSpeechRecognitionModule.start({ lang: 'en-US', interimResults: true, continuous: false })
   }
 
-  // Load entries when token is available
-  useEffect(() => {
-    const loadEntries = async () => {
-      if (!token) {
-        setIsLoading(false)
-        return
+  // Drop a deleted entry as soon as the delete succeeds, without waiting for a refetch
+  useEffect(() => onJournalEntryDeleted((entryId) => {
+    setEntries(prev => prev.filter(entry => entry.id !== entryId))
+  }), [])
+
+  // Load entries whenever this screen comes into focus, so edits and deletes made on the
+  // entry screen show up on return. After the first load, refresh without the spinner.
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true
+
+      const loadEntries = async () => {
+        if (!token) {
+          setIsLoading(false)
+          return
+        }
+
+        const isFirstLoad = !hasLoadedRef.current
+        try {
+          if (isFirstLoad) setIsLoading(true)
+          const fetchedEntries = await fetchJournalEntries(token)
+          if (!isActive) return
+          setEntries(fetchedEntries.filter(entry => !isJournalEntryDeleted(entry.id)))
+          hasLoadedRef.current = true
+        } catch (error) {
+          if (isActive && isFirstLoad) Alert.alert('Error', 'Failed to load journal entries')
+        } finally {
+          if (isActive) setIsLoading(false)
+        }
       }
 
-      try {
-        setIsLoading(true)
-        const fetchedEntries = await fetchJournalEntries(token)
-        setEntries(fetchedEntries)
-        hasLoadedRef.current = true
-      } catch (error) {
-        Alert.alert('Error', 'Failed to load journal entries')
-      } finally {
-        setIsLoading(false)
+      loadEntries()
+      return () => {
+        isActive = false
       }
-    }
-
-    loadEntries()
-  }, [token])
+    }, [token])
+  )
 
 
   const resetForm = () => {
@@ -373,7 +393,8 @@ const PrivateJournalScreen = () => {
       setIsNewEntryOpen(false)
       Alert.alert('Success', 'Journal entry saved!')
     } catch (error) {
-      Alert.alert('Error', 'Failed to save entry. Please try again.')
+      const reason = error instanceof Error ? error.message : String(error)
+      Alert.alert('Error', `Failed to save entry. Please try again.\n\n${reason}`)
     } finally {
       setIsSaving(false)
     }
@@ -402,23 +423,21 @@ const PrivateJournalScreen = () => {
 
   const handleStartRecording = async () => {
     try {
-      const { status } = await Audio.requestPermissionsAsync()
+      const { granted } = await requestRecordingPermissionsAsync()
 
-      if (status !== 'granted') {
+      if (!granted) {
         Alert.alert('Permission needed', 'Please grant microphone permissions to record voice notes')
         return
       }
 
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
       })
 
-      const recording = new Audio.Recording()
-      await recording.prepareToRecordAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY)
-      await recording.startAsync()
+      await audioRecorder.prepareToRecordAsync()
+      audioRecorder.record()
 
-      recordingRef.current = recording
       setIsRecording(true)
     } catch (error) {
       Alert.alert('Error', 'Failed to start recording')
@@ -427,17 +446,18 @@ const PrivateJournalScreen = () => {
 
   const handleStopRecording = async () => {
     try {
-      if (!recordingRef.current) return
+      if (!isRecording) return
 
       setIsRecording(false)
-      await recordingRef.current.stopAndUnloadAsync()
-      const uri = recordingRef.current.getURI()
+      await audioRecorder.stop()
+      const uri = audioRecorder.uri
 
       if (uri) {
         setAudioUri(uri)
       }
 
-      recordingRef.current = null
+      // Leave recording mode so later playback uses the speaker, not the earpiece (iOS)
+      await setAudioModeAsync({ allowsRecording: false })
     } catch (error) {
       Alert.alert('Error', 'Failed to stop recording')
     }

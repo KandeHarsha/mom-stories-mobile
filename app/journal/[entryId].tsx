@@ -1,11 +1,12 @@
 import themes from '@/constants/colors'
 import { DEFAULT_CATEGORY, getCategoryConfig, JOURNAL_CATEGORIES, JournalCategory, PREDEFINED_TAGS } from '@/constants/journalCategories'
 import { useAuth } from '@/context/AuthContext'
-import { Audio } from 'expo-av'
+import { notifyJournalEntryDeleted } from '@/utils/journalEvents'
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio'
 import { router, useLocalSearchParams } from 'expo-router'
 import { ArrowLeft, Check, ChevronDown, Edit3, ImageIcon, Play, StopCircle, Trash2, X } from 'lucide-react-native'
 import { useColorScheme } from 'nativewind'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
     Alert,
     Image,
@@ -126,8 +127,11 @@ const JournalEntryEdit = () => {
     const [isSaving, setIsSaving] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
     const [entry, setEntry] = useState<JournalEntry | null>(null)
-    const [sound, setSound] = useState<Audio.Sound | null>(null)
-    const [isPlaying, setIsPlaying] = useState(false)
+    // The player is created once and released automatically on unmount
+    const player = useAudioPlayer(null)
+    const playerStatus = useAudioPlayerStatus(player)
+    const isPlaying = playerStatus.playing
+    const loadedAudioUriRef = useRef<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
     const [imageLoading, setImageLoading] = useState(true)
     const [imageError, setImageError] = useState(false)
@@ -185,30 +189,29 @@ const JournalEntryEdit = () => {
         }
     }, [entryData, params.entryId])
 
-    // Setup audio mode on mount and cleanup on unmount
+    const playbackAudioMode = {
+        allowsRecording: false,
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
+        interruptionMode: 'duckOthers',
+        shouldRouteThroughEarpiece: false,
+    } as const
+
+    // Setup audio mode on mount
     useEffect(() => {
-        const setupAudio = async () => {
-            try {
-                await Audio.setAudioModeAsync({
-                    allowsRecordingIOS: false,
-                    playsInSilentModeIOS: true,
-                    staysActiveInBackground: false,
-                    shouldDuckAndroid: true,
-                    playThroughEarpieceAndroid: false,
-                })
-            } catch (error) {
-                console.error('Error setting up audio mode:', error)
-            }
-        }
+        setAudioModeAsync(playbackAudioMode).catch((error) => {
+            console.error('Error setting up audio mode:', error)
+        })
+    }, [])
 
-        setupAudio()
-
-        return () => {
-            if (sound) {
-                sound.unloadAsync().catch(console.error)
-            }
+    // Surface playback errors (e.g. corrupted or unsupported file)
+    useEffect(() => {
+        if (playerStatus.error) {
+            console.error('Audio playback error:', playerStatus.error)
+            player.pause()
+            Alert.alert('Playback Error', `Audio playback failed: ${playerStatus.error}`)
         }
-    }, [sound])
+    }, [playerStatus.error])
 
     const handleEdit = () => {
         setIsEditing(true)
@@ -308,6 +311,8 @@ const JournalEntryEdit = () => {
 
                         try {
                             await deleteJournalEntry(params.entryId, token)
+                            // Remove it from the journal list now, before going back
+                            notifyJournalEntryDeleted(params.entryId)
                             Alert.alert('Success', 'Journal entry deleted!', [
                                 { text: 'OK', onPress: () => router.back() }
                             ])
@@ -329,71 +334,21 @@ const JournalEntryEdit = () => {
         }
 
         try {
-
-            // Request audio permissions (might be needed for some platforms)
-            const { status } = await Audio.requestPermissionsAsync()
-            if (status !== 'granted') {
-                Alert.alert('Permission needed', 'Please grant audio permissions to play voice notes')
-                return
-            }
-
             // Set up audio mode for playback
-            await Audio.setAudioModeAsync({
-                allowsRecordingIOS: false,
-                playsInSilentModeIOS: true,
-                staysActiveInBackground: false,
-                shouldDuckAndroid: true,
-                playThroughEarpieceAndroid: false,
-            })
+            await setAudioModeAsync(playbackAudioMode)
 
-            // Clean up existing sound
-            if (sound) {
-                await sound.unloadAsync()
-                setSound(null)
+            if (loadedAudioUriRef.current !== entry.audioUri) {
+                player.replace({ uri: entry.audioUri })
+                loadedAudioUriRef.current = entry.audioUri
+            } else {
+                // Replaying the same note: start from the beginning
+                await player.seekTo(0)
             }
 
-
-            const { sound: newSound } = await Audio.Sound.createAsync(
-                { uri: entry.audioUri },
-                {
-                    shouldPlay: false,
-                    isLooping: false,
-                    volume: 1.0,
-                }
-            )
-
-
-            // Check if sound loaded successfully
-            const initialStatus = await newSound.getStatusAsync()
-
-            if (!initialStatus.isLoaded) {
-                await newSound.unloadAsync()
-                throw new Error('Audio file could not be loaded. The file might be corrupted or in an unsupported format.')
-            }
-
-            // Start playing
-            await newSound.playAsync()
-
-            setSound(newSound)
-            setIsPlaying(true)
-
-            // Set up status listener
-            newSound.setOnPlaybackStatusUpdate((status) => {
-                if (status.isLoaded) {
-                    if (status.didJustFinish) {
-                        setIsPlaying(false)
-                    }
-                } else if (status.error) {
-                    console.error('Audio playback error:', status.error)
-                    setIsPlaying(false)
-                    Alert.alert('Playback Error', `Audio playback failed: ${status.error}`)
-                }
-            })
-
-
+            player.play()
         } catch (error: any) {
             console.error('Audio play error:', error)
-            setIsPlaying(false)
+            player.pause()
 
             let errorMessage = 'Unknown error occurred'
             if (error.message) {
@@ -408,13 +363,10 @@ const JournalEntryEdit = () => {
 
     const stopAudio = async () => {
         try {
-            if (sound) {
-                await sound.stopAsync()
-                setIsPlaying(false)
-            }
+            player.pause()
+            await player.seekTo(0)
         } catch (error) {
             console.error('Error stopping audio:', error)
-            setIsPlaying(false)
         }
     }
 
