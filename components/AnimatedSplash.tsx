@@ -133,7 +133,7 @@ export default function AnimatedSplash({ ready, onFinish }: AnimatedSplashProps)
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: "center",
     alignItems: "center",
     zIndex: 999,

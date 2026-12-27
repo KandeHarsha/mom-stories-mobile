@@ -17,6 +17,7 @@ import {
   View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { uploadFormData } from '@/utils/uploadFormData';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -162,12 +163,9 @@ const VaccinationDetail = () => {
         } as any);
       }
 
-      const response = await fetch(`${API_BASE_URL}/vaccinations/${vaccination.id}`, {
+      const response = await uploadFormData(`${API_BASE_URL}/vaccinations/${vaccination.id}`, formData, {
         method: 'PUT',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-        body: formData,
+        headers: { 'Authorization': `Bearer ${token}` },
       });
 
       if (!response.ok) {
