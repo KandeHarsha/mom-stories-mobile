@@ -1,4 +1,4 @@
-export const LEGAL_LAST_UPDATED = "August 12, 2026";
+export const LEGAL_LAST_UPDATED = "December 27, 2026";
 
 export const SUPPORT_CONTACT_NOTE =
   "via the Help & Support section in the app";
@@ -53,6 +53,7 @@ We may suspend or terminate your access to the App if you violate these Terms or
 12. Contact Us
 If you have questions about these Terms, please reach out ${SUPPORT_CONTACT_NOTE}.`;
 
+// The public copy at /privacy in the mom-stories backend repo must stay identical to this one.
 export const PRIVACY_POLICY = `Last updated: ${LEGAL_LAST_UPDATED}
 
 This Privacy Policy explains how Mom Stories ("we," "us," or "our") collects, uses, shares, and protects information when you use the Mom Stories mobile application (the "App"). By using the App, you agree to the practices described here. If you do not agree, please do not use the App.
@@ -67,7 +68,7 @@ Health and wellness information you provide: Depending on which features you use
 • Appointment details, such as date, doctor name, and free-text notes;
 • Medications, dosage, frequency, and reminder times;
 • Journal entries, including titles, text, categories, tags, photos, and voice recordings;
-• Messages you send to the AI Support feature, and any responses you choose to save.
+• Messages you send to the AI Support feature, any responses you choose to save, and any responses you report to us (with the reason you select).
 
 Health data from your device (Apple Health on iOS, Health Connect on Android): If you grant permission, we read step count, flights/floors climbed, and active energy (calories) data from Apple Health or Android Health Connect so we can display and sync your activity in the App. We do not write data back to Apple Health or Health Connect, and we do not access other health data categories (such as heart rate or sleep) unless a future version of the App discloses otherwise.
 
@@ -92,7 +93,7 @@ We use the information described above to:
 3. Sharing of Information
 We do not sell your personal information. We share information only as follows:
 
-Service providers: We use third-party infrastructure and service providers to operate the App, including cloud hosting, database, and file storage providers (such as Google Firebase/Firestore and Firebase Cloud Storage) to store your account data, journal entries, photos, and voice recordings, and to deliver Android push notifications.
+Service providers: We use third-party infrastructure and service providers to operate the App, including cloud hosting, database, and file storage providers (such as MongoDB and Google Firebase Cloud Storage) to store your account data, journal entries, photos, and voice recordings, and to deliver Android push notifications.
 
 Error monitoring and diagnostics: We use Sentry, a third-party error-monitoring service, to help us detect and fix crashes and bugs. Sentry may receive technical and diagnostic information such as device information, IP address, in-app error logs, and, for a sample of sessions (including sessions where an error occurs), a screen-level replay of on-screen app activity to help us reproduce and fix issues. Sentry is configured not to be used for advertising, and screen replays are used solely for debugging purposes. Text you enter is masked by default in these replays where supported by the platform.
 
@@ -113,7 +114,7 @@ Your authentication session is stored securely on your device using your operati
 • Access and correction: You can view and update certain account information (name, phase) from Account Settings. Your email address cannot be changed for security reasons.
 • Health data permissions: You can grant or revoke the App's access to Apple Health (iOS) or Health Connect (Android) at any time through your device's Settings app.
 • Notifications: You can disable push notifications at any time through your device settings.
-• Deletion: You can permanently delete your account and all associated data from Profile > Delete Account. We'll email you a confirmation link; once you confirm, this action cannot be undone. To request a copy of your data, or if you have trouble deleting your account, contact us ${SUPPORT_CONTACT_NOTE}, and we will respond within a reasonable time and in accordance with applicable law.
+• Deletion: You can permanently delete your account and all associated data from Profile > Delete Account, or without the App at https://mom-stories.vercel.app/delete-account. We'll email you a confirmation link; once you confirm, this action cannot be undone. To request a copy of your data, or if you have trouble deleting your account, contact us ${SUPPORT_CONTACT_NOTE}, and we will respond within a reasonable time and in accordance with applicable law.
 • Depending on where you live, you may have additional rights under laws such as the GDPR or CCPA/CPRA, including the right to access, correct, delete, or restrict processing of your personal information, and the right to lodge a complaint with a supervisory authority. To exercise these rights, contact us as described above.
 
 6. Children's Privacy
