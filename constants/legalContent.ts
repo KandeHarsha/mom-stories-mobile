@@ -1,4 +1,4 @@
-export const LEGAL_LAST_UPDATED = "December 27, 2026";
+export const LEGAL_LAST_UPDATED = "January 1, 2027";
 
 export const SUPPORT_CONTACT_NOTE =
   "via the Help & Support section in the app";
@@ -97,7 +97,7 @@ Service providers: We use third-party infrastructure and service providers to op
 
 Error monitoring and diagnostics: We use Sentry, a third-party error-monitoring service, to help us detect and fix crashes and bugs. Sentry may receive technical and diagnostic information such as device information, IP address, in-app error logs, and, for a sample of sessions (including sessions where an error occurs), a screen-level replay of on-screen app activity to help us reproduce and fix issues. Sentry is configured not to be used for advertising, and screen replays are used solely for debugging purposes. Text you enter is masked by default in these replays where supported by the platform.
 
-AI Support processing: Messages you send to the AI Support feature are transmitted to our backend, which relays them to an AI service provider to generate a response. Your questions and the AI's responses are stored so you can view your conversation history and save individual responses.
+AI Support processing: AI Support is powered by Google Gemini, an AI service provided by Google. When you send a message, our backend sends that message and the earlier messages in the same conversation to Google to generate a response. If your question relates to your appointments or medications, our backend may also send Google the appointment records (such as dates, appointment type, doctor name, notes, tests, and links to attached documents) or medication records (such as names, dosages, and reminder times) you have saved in the App, so the response can take them into account. Please do not use AI Support if you do not want this information sent to Google. Your questions and the AI's responses are stored so you can view your conversation history and save individual responses.
 
 Legal and safety: We may disclose information if required by law, or if we believe disclosure is necessary to protect the rights, property, or safety of our users or others.
 

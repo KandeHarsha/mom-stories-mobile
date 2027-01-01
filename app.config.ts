@@ -74,7 +74,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.health.READ_STEPS",
       "android.permission.health.READ_FLOORS_CLIMBED",
       "android.permission.health.READ_ACTIVE_CALORIES_BURNED"
-    ]
+    ],
+    // Expo's template adds this for development tools. Store builds do not need it.
+    "blockedPermissions": IS_DEV ? [] : ["android.permission.SYSTEM_ALERT_WINDOW"]
   },
   "web": {
     "output": "static",
@@ -95,6 +97,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       }
     ],
     "react-native-health-connect",
+    "./plugins/withHealthConnectPrivacyLink",
     [
       "expo-splash-screen",
       {

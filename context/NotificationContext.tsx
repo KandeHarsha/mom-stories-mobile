@@ -92,7 +92,6 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({
   useEffect(() => {
     registerForPushNotificationsAsync().then(
       (token) => {
-        console.log("Push token registered:", token);
         setExpoPushToken(token ?? null);
         
         // Save push token to backend
