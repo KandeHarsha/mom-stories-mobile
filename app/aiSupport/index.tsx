@@ -1,8 +1,9 @@
+import ReportResponseModal, { type ReportReason } from '@/components/ReportResponseModal'
 import themes from '@/constants/colors'
 import { useAuth } from '@/context/AuthContext'
 import { useSwipeDrawer } from '@/hooks'
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
-import { Bookmark, ChevronRight, Menu, MessageCircle, Mic, MicOff, Plus, Send, X } from 'lucide-react-native'
+import { Bookmark, ChevronRight, Flag, Menu, MessageCircle, Mic, MicOff, Plus, Send, X } from 'lucide-react-native'
 import { useColorScheme } from 'nativewind'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -56,6 +57,7 @@ interface Message {
   questionForAi?: string
   isSaved?: boolean
   isSaving?: boolean
+  isReported?: boolean
 }
 
 interface AiSupportScreenProps {
@@ -82,6 +84,8 @@ const AiSupportScreen = ({ initialQuestion }: AiSupportScreenProps = {}) => {
   const [isLoadingSessions, setIsLoadingSessions] = useState(false)
   const [currentSessionTitle, setCurrentSessionTitle] = useState<string>('New Chat')
   const [isListening, setIsListening] = useState(false)
+  const [reportingMessage, setReportingMessage] = useState<Message | null>(null)
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false)
 
   const scrollViewRef = useRef<ScrollView>(null)
   const pulseAnim = useRef(new Animated.Value(1)).current
@@ -349,6 +353,36 @@ const AiSupportScreen = ({ initialQuestion }: AiSupportScreenProps = {}) => {
       setMessages(prev => prev.map(msg =>
         msg.id === message.id ? { ...msg, isSaving: false } : msg
       ))
+    }
+  }
+
+  const reportResponse = async (reason: ReportReason) => {
+    if (!token || !reportingMessage) return
+
+    const messageId = reportingMessage.id
+    setIsSubmittingReport(true)
+    try {
+      const response = await fetch(`${API_BASE_URL}/ai-support/message/${messageId}/report`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ reason })
+      })
+
+      if (!response.ok) {
+        throw new Error(`Failed to report response: ${response.status}`)
+      }
+
+      setMessages(prev => prev.map(msg =>
+        msg.id === messageId ? { ...msg, isReported: true } : msg
+      ))
+      setReportingMessage(null)
+      Alert.alert('Thank you', 'We received your report and will review this response.')
+    } catch (error) {
+      console.error('Error reporting response:', error)
+      setReportingMessage(null)
+      Alert.alert('Error', 'We could not send your report. Please try again.')
+    } finally {
+      setIsSubmittingReport(false)
     }
   }
 
@@ -728,11 +762,12 @@ const AiSupportScreen = ({ initialQuestion }: AiSupportScreenProps = {}) => {
                 </Text>
               </View>
 
-              {/* Save button for AI messages */}
+              {/* Save and report buttons for AI messages */}
               {message.sender === 'ai' && message.id !== 'welcome' && (
                 <View style={{
                   flexDirection: 'row',
                   justifyContent: 'flex-start',
+                  gap: 8,
                   marginTop: 4
                 }}>
                   <TouchableOpacity
@@ -765,6 +800,29 @@ const AiSupportScreen = ({ initialQuestion }: AiSupportScreenProps = {}) => {
                       fontWeight: '500'
                     }}>
                       {message.isSaving ? 'Saving...' : message.isSaved ? 'Saved' : 'Save'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Report this response"
+                    onPress={() => setReportingMessage(message)}
+                    disabled={message.isReported}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      padding: 6,
+                      borderRadius: 12,
+                      backgroundColor: message.isReported ? currentTheme.muted : currentTheme.secondary
+                    }}
+                  >
+                    <Flag size={14} color={currentTheme.mutedForeground} />
+                    <Text style={{
+                      marginLeft: 4,
+                      fontSize: 12,
+                      color: currentTheme.mutedForeground,
+                      fontWeight: '500'
+                    }}>
+                      {message.isReported ? 'Reported' : 'Report'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -915,6 +973,13 @@ const AiSupportScreen = ({ initialQuestion }: AiSupportScreenProps = {}) => {
 
       {/* Side Drawer */}
       {renderDrawer()}
+
+      <ReportResponseModal
+        visible={reportingMessage !== null}
+        isSubmitting={isSubmittingReport}
+        onSelect={reportResponse}
+        onClose={() => setReportingMessage(null)}
+      />
     </SafeAreaView>
   )
 }

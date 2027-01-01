@@ -51,10 +51,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   "icon": "./assets/images/icon.png",
   "scheme": getScheme(),
   "userInterfaceStyle": "automatic",
-  "newArchEnabled": true,
-  "jsEngine": "hermes",
   "ios": {
-    "jsEngine": "hermes",
     "supportsTablet": true,
     "bundleIdentifier": getUniqueIdentifier(),
     "infoPlist": {
@@ -62,14 +59,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     }
   },
   "android": {
-    "jsEngine": "hermes",
     "icon": "./assets/images/icon.png",
     "adaptiveIcon": {
       "backgroundColor": "#F0ECE0",
       "foregroundImage": "./assets/images/adaptive-icon.png",
       "monochromeImage": "./assets/images/android-icon-monochrome.png"
     },
-    "edgeToEdgeEnabled": true,
     "predictiveBackGestureEnabled": false,
     "package": getUniqueIdentifier(),
     "googleServicesFile": "./google-services.json",
@@ -135,7 +130,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-audio",
       {
-        "microphonePermission": "Allow $(PRODUCT_NAME) to use your microphone to record voice notes."
+        "microphonePermission": "Allow $(PRODUCT_NAME) to use your microphone to record voice notes.",
+        "enableBackgroundPlayback": false
       }
     ],
     [
